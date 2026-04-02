@@ -1,0 +1,44 @@
+{
+  "name": "@giszhc/worker-client",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "dist/worker-client.umd.cjs",
+  "module": "dist/worker-client.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && tsc --declaration --emitDeclarationOnly --outDir dist ",
+    "build:example": "vite build --config vite.example.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.4.0",
+    "typescript": "^5.5.3",
+    "vite": "^5.4.2"
+  },
+  "keywords": [
+    "socket",
+    "client",
+    "communication",
+    "postMessage"
+  ],
+  "description": "一个 功能完善、类型安全 的 WebSocket 通信客户端库，用于 浏览器端 WebSocket 连接。",
+  "author": "giszhc",
+  "license": "MIT",
+  "homepage": "https://github.com/giszhc/worker-client#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/giszhc/worker-client.git"
+  },
+  "bugs": {
+    "url": "https://github.com/giszhc/worker-client/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+  }
+}

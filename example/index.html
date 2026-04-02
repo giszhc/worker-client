@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WorkerClient - OpenLayers 大规模点数据加载示例</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v8.2.0/ol.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 2em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        input[type="number"] {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            width: 150px;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .stats {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-left: auto;
+            display: flex;
+            gap: 20px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        #map {
+            width: 100%;
+            height: calc(100vh - 220px);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            border-radius: 12px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .progress-info {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            z-index: 1000;
+            display: none;
+        }
+
+        .log-panel {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .log-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+
+        .log-content {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            max-height: 150px;
+            overflow-y: auto;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+        }
+
+        .log-entry {
+            padding: 3px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-time {
+            color: #999;
+            margin-right: 10px;
+        }
+
+        .log-success {
+            color: #27ae60;
+        }
+
+        .log-error {
+            color: #e74c3c;
+        }
+
+        .log-info {
+            color: #3498db;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🌍 WorkerClient + OpenLayers - 大规模点数据加载</h1>
+
+    <div class="controls">
+        <label style="display: flex; align-items: center; gap: 8px;">
+            点数:
+            <input type="number" id="pointCount" value="10000" min="1000" max="1000000" step="1000">
+        </label>
+        <button id="generateWithWorkerBtn">🚀 Worker 生成</button>
+        <button id="generateDirectBtn">⚡ 直接生成（对比）</button>
+        <button id="clearMapBtn">🗑️ 清空地图</button>
+        <button id="toggleWorkerInfoBtn">ℹ️ Worker 信息</button>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-label">总点数</div>
+                <div class="stat-value" id="totalPoints">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">加载时间</div>
+                <div class="stat-value" id="loadTime">0ms</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">FPS</div>
+                <div class="stat-value" id="fps">60</div>
+            </div>
+        </div>
+    </div>
+
+    <div style="position: relative;">
+        <div id="map"></div>
+        <div id="loading" class="loading-overlay" style="display: none;">
+            <div class="spinner"></div>
+        </div>
+        <div id="progress" class="progress-info"></div>
+    </div>
+
+    <div class="log-panel">
+        <div class="log-title">📊 性能日志</div>
+        <div class="log-content" id="logContent"></div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ol@v8.2.0/dist/ol.js"></script>
+<script type="module">
+    import {WorkerClient} from '../src/index';
+
+    // ==================== OpenLayers 示例代码 ====================
+
+    let map;
+    let vectorSource;
+    let dataWorker;
+    let currentWorkerKey;
+
+    // 日志功能
+    function log(message, type = 'info') {
+        const logContent = document.getElementById('logContent');
+        const time = new Date().toLocaleTimeString();
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+
+        let typeClass = 'log-info';
+        if (type === 'success') typeClass = 'log-success';
+        if (type === 'error') typeClass = 'log-error';
+
+        entry.innerHTML = `<span class="log-time">[${time}]</span><span class="${typeClass}">${message}</span>`;
+        logContent.insertBefore(entry, logContent.firstChild);
+
+        // 保持最多 50 条日志
+        while (logContent.children.length > 50) {
+            logContent.removeChild(logContent.lastChild);
+        }
+    }
+
+    // 初始化地图
+    function initMap() {
+        vectorSource = new ol.source.Vector({
+            features: [],
+            // 使用空间索引优化查询
+            strategy: ol.loadingstrategy.bbox
+        });
+
+        // 使用 WebGL 点图层（高性能渲染）
+        const webglLayer = new ol.layer.WebGLPoints({
+            source: vectorSource,
+            style: {
+                'circle-radius': [
+                    'interpolate', ['linear'], ['get', 'size'],
+                    0, 3,
+                    10, 8
+                ],
+                'circle-fill-color': "#ff3f3f",
+                'circle-stroke-color': 'rgba(255, 255, 255, 0.95)',
+                'circle-stroke-width': 2
+            }
+        });
+
+        map = new ol.Map({
+            target: 'map',
+            layers: [
+                new ol.layer.Tile({
+                    source: new ol.source.OSM()
+                }),
+                webglLayer
+            ],
+            view: new ol.View({
+                center: ol.proj.fromLonLat([116.4, 39.9]), // 北京
+                zoom: 10,
+                // 禁用平滑缩放提升性能
+                constrainResolution: true
+            })
+        });
+
+        // FPS 监控
+        let lastTime = performance.now();
+        let frameCount = 0;
+        let lastFpsUpdate = lastTime;
+
+        function updateFPS(currentTime) {
+            frameCount++;
+            if (currentTime - lastFpsUpdate >= 1000) {
+                const fps = Math.round(frameCount * 1000 / (currentTime - lastFpsUpdate));
+                document.getElementById('fps').textContent = fps;
+                frameCount = 0;
+                lastFpsUpdate = currentTime;
+            }
+            requestAnimationFrame(updateFPS);
+        }
+
+        requestAnimationFrame(updateFPS);
+
+        log('地图初始化完成（WebGL 渲染）', 'success');
+    }
+
+    // 生成随机点数据（在 Worker 中执行）
+    async function generatePointsInWorker(count) {
+        const startTime = performance.now();
+        log(`开始生成 ${count.toLocaleString()} 个随机点...`);
+
+        // 创建 Worker 用于生成数据
+        dataWorker = new WorkerClient({
+            generateRandomPoints: (count, bounds) => {
+                const points = [];
+                // 使用高饱和度、高对比度的颜色
+                const colors = [
+                    'rgba(255, 99, 132, 0.9)',     // 鲜红
+                    'rgba(54, 162, 235, 0.9)',     // 亮蓝
+                    'rgba(255, 206, 86, 0.9)',     // 明黄
+                    'rgba(75, 192, 192, 0.9)',     // 青色
+                    'rgba(153, 102, 255, 0.9)',    // 紫色
+                    'rgba(255, 159, 64, 0.9)',     // 橙色
+                    'rgba(46, 204, 113, 0.9)',     // 绿色
+                    'rgba(231, 76, 60, 0.9)',      // 深红
+                    'rgba(52, 152, 219, 0.9)',     // 天蓝
+                    'rgba(241, 196, 15, 0.9)'      // 金黄
+                ];
+
+                for (let i = 0; i < count; i++) {
+                    const lon = bounds.minLon + Math.random() * (bounds.maxLon - bounds.minLon);
+                    const lat = bounds.minLat + Math.random() * (bounds.maxLat - bounds.minLat);
+                    const size = 4 + Math.random() * 6;
+                    const color = colors[Math.floor(Math.random() * colors.length)];
+
+                    // 添加同样的额外计算
+                    const extra = Math.sin(i) * Math.cos(i) + Math.sqrt(i);
+
+                    points.push({
+                        coordinates: [lon, lat],
+                        properties: {
+                            id: i,
+                            size: size,
+                            color: color,
+                            category: Math.floor(Math.random() * 5),
+                            density: extra
+                        }
+                    });
+                }
+
+                return points;
+            }
+        }, {namespace: 'dataGenerator'});
+
+        currentWorkerKey = dataWorker.getKey();
+        log(`Worker 已创建 (Namespace: ${currentWorkerKey})`, 'info');
+        
+        // 定义地理范围（全国分布 - 中国全境）
+        const bounds = {
+            minLon: 73.0,    // 最西端：新疆帕米尔高原
+            maxLon: 135.0,   // 最东端：黑龙江抚远
+            minLat: 18.0,    // 最南端：海南曾母暗沙
+            maxLat: 54.0     // 最北端：黑龙江漠河
+        };
+
+        try {
+            const points = await dataWorker.generateRandomPoints(count, bounds);
+            const endTime = performance.now();
+            const duration = ((endTime - startTime) / 1000).toFixed(2);
+
+            log(`✅ 数据生成完成！耗时：${duration}秒，速度：${Math.round(count / (endTime - startTime) * 1000)} 点/秒`, 'success');
+
+            return {points, bounds, duration};
+        } catch (error) {
+            log(`❌ 数据生成失败：${error.message}`, 'error');
+            throw error;
+        }
+    }
+
+    // 生成随机点数据（直接在主线程执行，用于对比）
+    function generatePointsDirect(count) {
+        const startTime = performance.now();
+        log(`⚠️ 注意：即将在主线程生成 ${count.toLocaleString()} 个点，页面可能会卡顿...`);
+
+        // 使用高饱和度、高对比度的颜色
+        const colors = [
+            'rgba(255, 99, 132, 0.9)',     // 鲜红
+            'rgba(54, 162, 235, 0.9)',     // 亮蓝
+            'rgba(255, 206, 86, 0.9)',     // 明黄
+            'rgba(75, 192, 192, 0.9)',     // 青色
+            'rgba(153, 102, 255, 0.9)',    // 紫色
+            'rgba(255, 159, 64, 0.9)',     // 橙色
+            'rgba(46, 204, 113, 0.9)',     // 绿色
+            'rgba(231, 76, 60, 0.9)',      // 深红
+            'rgba(52, 152, 219, 0.9)',     // 天蓝
+            'rgba(241, 196, 15, 0.9)'      // 金黄
+        ];
+            
+        // 定义地理范围（全国分布 - 中国全境）
+        const bounds = {
+            minLon: 73.0,    // 最西端：新疆帕米尔高原
+            maxLon: 135.0,   // 最东端：黑龙江抚远
+            minLat: 18.0,    // 最南端：海南曾母暗沙
+            maxLat: 54.0     // 最北端：黑龙江漠河
+        };
+            
+        // 添加一些额外的计算来模拟真实场景的复杂处理
+        const points = [];
+        for (let i = 0; i < count; i++) {
+            const lon = bounds.minLon + Math.random() * (bounds.maxLon - bounds.minLon);
+            const lat = bounds.minLat + Math.random() * (bounds.maxLat - bounds.minLat);
+            const size = 4 + Math.random() * 6;
+            const color = colors[Math.floor(Math.random() * colors.length)];
+
+            // 添加一些额外计算，让主线程更忙
+            const extra = Math.sin(i) * Math.cos(i) + Math.sqrt(i);
+
+            points.push({
+                coordinates: [lon, lat],
+                properties: {
+                    id: i,
+                    size: size,
+                    color: color,
+                    category: Math.floor(Math.random() * 5),
+                    density: extra  // 额外的密度计算
+                }
+            });
+
+            // 每生成 10000 个点，稍微阻塞一下（模拟真实业务逻辑）
+            if (i % 10000 === 0 && i > 0) {
+                // 创建一个小的同步阻塞
+                const blockStart = performance.now();
+                while (performance.now() - blockStart < 1) {
+                    // 阻塞 1ms
+                }
+            }
+        }
+
+        const endTime = performance.now();
+        const duration = ((endTime - startTime) / 1000).toFixed(2);
+
+        log(`✅ 直接生成完成！耗时：${duration}秒，速度：${Math.round(count / (endTime - startTime))} 点/秒`, 'success');
+
+        return {points, bounds, duration};
+    }
+
+    // 将点数据加载到地图（WebGL 优化版）
+    async function loadPointsToMap(points, bounds) {
+        const startTime = performance.now();
+        log(`开始加载 ${points.length.toLocaleString()} 个点到地图...`);
+
+        // 检查第一个点的数据结构
+        if (points.length > 0) {
+            const firstPoint = points[0];
+            log(`示例数据 - color: ${firstPoint.properties?.color || 'undefined'}, size: ${firstPoint.properties?.size}`, 'info');
+
+            // 如果颜色是 undefined，说明 Worker 中没有正确传递
+            if (!firstPoint.properties?.color) {
+                log('⚠️ 警告：颜色属性丢失，将在加载时使用默认颜色', 'error');
+            }
+        }
+
+        // 清空现有要素
+        vectorSource.clear();
+
+        // 转换为 OpenLayers 几何对象数组（WebGL 优化的格式）
+        const features = points.map(point => {
+            const feature = new ol.Feature({
+                geometry: new ol.geom.Point(ol.proj.fromLonLat(point.coordinates))
+            });
+
+            // 设置属性用于 WebGL 样式渲染 - 使用 setProperties 批量设置
+            feature.setProperties({
+                'size': point.properties.size,
+                'color': point.properties.color,
+                'id': point.properties.id,
+                'c': "rgba(241, 196, 15, 0.9)"
+            });
+
+            return feature;
+        });
+
+        // 批量添加到源（WebGL 层会自动处理渲染）
+        log(`准备添加 ${features.length.toLocaleString()} 个要素到 WebGL 图层...`);
+
+        // 使用 requestIdleCallback 或 setTimeout 避免阻塞 UI
+        if (typeof requestIdleCallback !== 'undefined') {
+            requestIdleCallback(() => {
+                vectorSource.addFeatures(features);
+                finishLoading(points, startTime);
+            });
+        } else {
+            setTimeout(() => {
+                vectorSource.addFeatures(features);
+                finishLoading(points, startTime);
+            }, 0);
+        }
+    }
+
+    // 完成加载后的处理
+    function finishLoading(points, startTime) {
+        const endTime = performance.now();
+        const duration = ((endTime - startTime) / 1000).toFixed(2);
+
+        document.getElementById('progress').style.display = 'none';
+        document.getElementById('totalPoints').textContent = points.length.toLocaleString();
+        document.getElementById('loadTime').textContent = `${duration}秒`;
+
+        log(`✅ 地图加载完成！耗时：${duration}秒`, 'success');
+
+        // 自动缩放到数据范围
+        map.getView().fit(
+            ol.extent.boundingExtent(
+                points.map(p => ol.proj.fromLonLat(p.coordinates))
+            ),
+            {padding: [50, 50, 50, 50], duration: 500}
+        );
+    }
+
+    // 主函数：使用 Worker 生成并加载数据
+    async function generateWithWorker() {
+        const countInput = document.getElementById('pointCount');
+        let count = parseInt(countInput.value);
+
+        if (count < 1000 || count > 1000000) {
+            alert('点数必须在 1000 到 1000000 之间');
+            return;
+        }
+
+        // 清理之前的 Worker
+        if (dataWorker) {
+            dataWorker.destroy();
+            log('已清理旧的 Worker 实例');
+        }
+
+        // 显示加载状态
+        document.getElementById('loading').style.display = 'flex';
+        const btn = document.getElementById('generateWithWorkerBtn');
+        const directBtn = document.getElementById('generateDirectBtn');
+        btn.disabled = true;
+        directBtn.disabled = true;
+
+        try {
+            // 生成数据
+            const {points, bounds} = await generatePointsInWorker(count);
+
+            console.log(points)
+            // 加载到地图
+            await loadPointsToMap(points, bounds);
+
+            log(`🎉 Worker 方式完成！总计 ${points.length.toLocaleString()} 个点`, 'success');
+        } catch (error) {
+            log(`❌ 操作失败：${error.message}`, 'error');
+        } finally {
+            document.getElementById('loading').style.display = 'none';
+            btn.disabled = false;
+            directBtn.disabled = false;
+        }
+    }
+
+    // 主函数：直接生成并加载数据（用于对比）
+    async function generateDirect() {
+        const countInput = document.getElementById('pointCount');
+        let count = parseInt(countInput.value);
+
+        if (count < 1000 || count > 1000000) {
+            alert('点数必须在 1000 到 1000000 之间');
+            return;
+        }
+
+        // 显示加载状态
+        document.getElementById('loading').style.display = 'flex';
+        const btn = document.getElementById('generateDirectBtn');
+        const workerBtn = document.getElementById('generateWithWorkerBtn');
+        btn.disabled = true;
+        workerBtn.disabled = true;
+
+        try {
+            // 直接生成数据（同步）
+            const {points, bounds} = generatePointsDirect(count);
+
+            // 加载到地图
+            await loadPointsToMap(points, bounds);
+
+            log(`🎉 直接生成方式完成！总计 ${points.length.toLocaleString()} 个点`, 'success');
+        } catch (error) {
+            log(`❌ 操作失败：${error.message}`, 'error');
+        } finally {
+            document.getElementById('loading').style.display = 'none';
+            btn.disabled = false;
+            workerBtn.disabled = false;
+        }
+    }
+
+    // 清空地图
+    function clearMap() {
+        if (vectorSource) {
+            vectorSource.clear();
+            document.getElementById('totalPoints').textContent = '0';
+            document.getElementById('loadTime').textContent = '0ms';
+            log('地图已清空');
+        }
+    }
+
+    // 显示 Worker 信息
+    function toggleWorkerInfo() {
+        if (currentWorkerKey) {
+            alert(`当前 Worker Namespace: ${currentWorkerKey}\n\n这是 WorkerClient 自动生成的唯一标识符，用于隔离不同的 Worker 实例。`);
+        } else {
+            alert('暂无活跃的 Worker 实例');
+        }
+    }
+
+    // 页面加载完成后初始化地图
+    let mapInitialized = false;
+
+    function initializeApplication() {
+        if (mapInitialized) return;
+        mapInitialized = true;
+
+        initMap();
+        log('应用程序已启动', 'success');
+
+        // 绑定按钮事件
+        document.getElementById('generateWithWorkerBtn').addEventListener('click', generateWithWorker);
+        document.getElementById('generateDirectBtn').addEventListener('click', generateDirect);
+        document.getElementById('clearMapBtn').addEventListener('click', clearMap);
+        document.getElementById('toggleWorkerInfoBtn').addEventListener('click', toggleWorkerInfo);
+    }
+
+    document.addEventListener('DOMContentLoaded', initializeApplication);
+
+    // 兼容处理：如果 DOMContentLoaded 已触发
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        setTimeout(initializeApplication, 0);
+    }
+</script>
+</body>
+</html>
