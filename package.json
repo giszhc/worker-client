@@ -20,12 +20,12 @@
     "vite": "^5.4.2"
   },
   "keywords": [
-    "socket",
-    "client",
+    "Worker",
+    "Web Worker",
     "communication",
     "postMessage"
   ],
-  "description": "一个 功能完善、类型安全 的 WebSocket 通信客户端库，用于 浏览器端 WebSocket 连接。",
+  "description": "一个 零配置、类型安全、函数式调用 的 Web Worker 通信库，让你可以像调用普通函数一样使用 Worker。",
   "author": "giszhc",
   "license": "MIT",
   "homepage": "https://github.com/giszhc/worker-client#readme",
