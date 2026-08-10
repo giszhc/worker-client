@@ -5,7 +5,9 @@ export default defineConfig({
   build: {
     lib: {
       entry: resolve(__dirname, 'src/index.ts'),
-      name: 'worker-client',
+      // ✅ 全局变量名必须是合法 JS 标识符（不能带连字符），
+      // 否则 script 标签引入后无法用 WorkerClient.xxx 直接访问
+      name: 'WorkerClient',
       fileName: 'worker-client'
     },
     rollupOptions: {

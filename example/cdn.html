@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WorkerClient · CDN 直接引入示例</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 20px;
+      color: #1f2329;
+      background: #f7f8fa;
+    }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    .sub { color: #86909c; font-size: 13px; margin-bottom: 24px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e6eb;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      line-height: 1.8;
+      font-size: 14px;
+    }
+    .card b { display: block; margin-bottom: 4px; color: #3370ff; }
+    .ok { color: #00b42a; font-weight: 600; }
+    .err { color: #f53f3f; font-weight: 600; white-space: pre-wrap; }
+    code {
+      background: #f2f3f5;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    pre {
+      background: #f2f3f5;
+      border-radius: 8px;
+      padding: 12px 16px;
+      overflow-x: auto;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🧵 WorkerClient · CDN 直接引入</h1>
+  <p class="sub">本页通过普通 <code>&lt;script&gt;</code> 标签直接引入构建产物，无需任何打包工具。</p>
+
+  <div class="card">
+    <b>📌 引入方式</b>
+    <pre>&lt;script src="../dist/worker-client.iife.min.js"&gt;&lt;/script&gt;</pre>
+    <p style="margin:8px 0 0">发布到 npm 后可直接换成 CDN 地址（jsDelivr / unpkg）：</p>
+    <pre>&lt;script src="https://cdn.jsdelivr.net/npm/@giszhc/worker-client/dist/worker-client.iife.min.js"&gt;&lt;/script&gt;</pre>
+  </div>
+
+  <div class="card"><b>🔎 全局命名空间</b><span id="global-ns">检测中…</span></div>
+  <div class="card"><b>➕ worker.add(1, 2)</b><span id="r-add">…</span></div>
+  <div class="card"><b>👋 worker.greet("张三")</b><span id="r-greet">…</span></div>
+  <div class="card"><b>⚡ worker.fib(35)（CPU 密集型，不阻塞主线程）</b><span id="r-fib">…</span></div>
+  <div class="card"><b>🛡️ 类型安全 / namespace</b><span id="r-key">…</span></div>
+
+  <!-- ✅ 核心：普通 script 标签引入 IIFE 产物（无 type=module） -->
+  <script src="../dist/worker-client.iife.min.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    try {
+      // ✅ 引入后挂在 window.WorkerClient 上，解构出 WorkerClient 类
+      const { WorkerClient } = window.WorkerClient;
+      $('global-ns').innerHTML = `<span class="ok">✅ window.WorkerClient 已挂载</span>，类型：<code>${typeof WorkerClient}</code>`;
+
+      const worker = new WorkerClient({
+        add(a, b) { return a + b; },
+        greet(name) { return `Hello ${name}`; },
+        fib(n) {
+          const f = (x) => (x <= 1 ? x : f(x - 1) + f(x - 2));
+          return f(n);
+        }
+      });
+
+      worker.add(1, 2).then((res) => {
+        $('r-add').innerHTML = `<span class="ok">✅ 1 + 2 = ${res}</span>`;
+      });
+
+      worker.greet('张三').then((res) => {
+        $('r-greet').innerHTML = `<span class="ok">✅ ${res}</span>`;
+      });
+
+      worker.fib(35).then((res) => {
+        $('r-fib').innerHTML = `<span class="ok">✅ fib(35) = ${res}</span>`;
+      });
+
+      $('r-key').innerHTML = `namespace：<code>${worker.getKey()}</code>`;
+
+      // 清理示例（页面关闭前销毁 Worker）
+      window.addEventListener('beforeunload', () => worker.destroy());
+    } catch (err) {
+      document.querySelectorAll('.card span').forEach((el) => (el.innerHTML = ''));
+      $('global-ns').innerHTML = `<span class="err">❌ 引入失败：${err.message}</span>
+        <br/>请先执行 <code>pnpm build && pnpm build:cdn</code> 生成 dist 产物`;
+    }
+  </script>
+</body>
+</html>

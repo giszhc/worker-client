@@ -2,6 +2,9 @@
 node_modules/
 .pnpm-debug.log
 
+# WorkBuddy workspace data (assistant memory / skills)
+.workbuddy/
+
 # Build output
 dist/
 *.local

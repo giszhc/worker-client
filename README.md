@@ -42,6 +42,67 @@ yarn add @giszhc/worker-client
 
 ---
 
+## 🌐 CDN 引入（直接使用）
+
+无需任何构建工具，通过 `<script>` 标签直接引入即可使用（已内置 **IIFE 压缩版**，引入后挂载到 `window.WorkerClient`）。
+
+### 1️⃣ 引入脚本
+
+**jsDelivr（推荐）**
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@giszhc/worker-client/dist/worker-client.iife.min.js"></script>
+```
+
+**unpkg**
+
+```html
+<script src="https://unpkg.com/@giszhc/worker-client/dist/worker-client.iife.min.js"></script>
+```
+
+> 📌 生产环境建议锁定版本号，避免破坏性更新：
+>
+> ```html
+> <script src="https://cdn.jsdelivr.net/npm/@giszhc/worker-client@0.0.1/dist/worker-client.iife.min.js"></script>
+> ```
+
+### 2️⃣ 使用示例
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@giszhc/worker-client@0.0.1/dist/worker-client.iife.min.js"></script>
+<script>
+  // ✅ 从全局命名空间解构出 WorkerClient 类
+  const { WorkerClient } = window.WorkerClient;
+
+  const worker = new WorkerClient({
+    add(a, b) {
+      return a + b;
+    },
+    greet(name) {
+      return `Hello ${name}`;
+    }
+  });
+
+  // 🧠 像调用普通函数一样使用 Worker
+  worker.add(1, 2).then((res) => console.log('1 + 2 =', res));
+  worker.greet('张三').then((res) => console.log(res));
+</script>
+```
+
+### 3️⃣ 本地文件直接引入
+
+也可以直接引入仓库内的构建产物（需先执行 `pnpm build && pnpm build:cdn`）：
+
+```html
+<script src="./dist/worker-client.iife.min.js"></script>
+```
+
+👉 在线体验：[打开 CDN 直接引入示例](example/cdn.html)
+
+> 📦 发布到 npm 后，unpkg / jsDelivr 会自动同步该包，无需额外配置 CDN。
+
+---
+
 ## 🚀 快速开始
 
 ### 基础用法（推荐）

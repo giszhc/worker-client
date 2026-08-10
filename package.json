@@ -1,10 +1,21 @@
 {
   "name": "@giszhc/worker-client",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "main": "dist/worker-client.umd.cjs",
   "module": "dist/worker-client.js",
   "types": "dist/index.d.ts",
+  "unpkg": "dist/worker-client.iife.min.js",
+  "jsdelivr": "dist/worker-client.iife.min.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/worker-client.js",
+      "require": "./dist/worker-client.umd.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
   "files": [
     "dist",
     "README.md"
@@ -12,7 +23,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && tsc --declaration --emitDeclarationOnly --outDir dist ",
-    "build:example": "vite build --config vite.example.config.ts"
+    "build:cdn": "vite build --config vite.cdn.config.ts",
+    "build:all": "pnpm build && pnpm build:cdn",
+    "verify:cdn": "node scripts/verify-cdn.mjs",
+    "build:example": "vite build --config vite.example.config.ts",
+    "prepublishOnly": "pnpm build:all"
   },
   "devDependencies": {
     "@types/node": "^22.4.0",
